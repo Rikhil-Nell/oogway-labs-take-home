@@ -57,13 +57,17 @@ services:
       - .env
     environment:
       DATABASE_HOST: db
+      DATABASE_PORT: "5432"
       LLM_BASE_URL: http://llm:8080/v1
       TRANSCRIPT_REPO_DIR: /app/data/lennys-podcast-transcripts
       SEED_BUNDLE_DIR: /app/data/seed
+      MODELS_DIR: /app/models
+      EMBEDDING_DEVICE: cpu
       AUTO_INGEST: "true"
       AUTO_RESTORE_SEED: "true"
     volumes:
       - ./data:/app/data
+      - ./models:/app/models:ro
     ports:
       - "8000:8000"
     command: >

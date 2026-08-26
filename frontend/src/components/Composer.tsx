@@ -41,7 +41,15 @@ export default function Composer({ disabled, contextRemaining, initialPrompt = "
         <textarea
           aria-label="Message"
           disabled={disabled}
-          placeholder={disabled ? "Wait for this response to finish…" : "Ask about product, growth, or an episode…"}
+          placeholder={
+            disabled
+              ? "Wait for this response to finish…"
+              : mode === "artifact"
+                ? "Describe the checklist, brief, or visual to create…"
+                : mode === "ship30"
+                  ? "What Ship 30 essay should Lenny draft?"
+                  : "Ask about product, growth, or an episode…"
+          }
           rows={1}
           value={content}
           onChange={(event) => setContent(event.target.value)}

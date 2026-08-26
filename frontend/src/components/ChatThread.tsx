@@ -1,15 +1,20 @@
 import { useEffect, useRef } from "react";
-import ReactMarkdown from "react-markdown";
 import { BookOpen, LoaderCircle, Sparkles } from "lucide-react";
-import type { Message } from "@/lib/api";
-import CitationChip from "./CitationChip";
+import type { Citation, Message } from "@/lib/api";
+import CitationPanel from "./CitationPanel";
+import ArtifactCard from "./ArtifactCard";
+import MarkdownContent from "./MarkdownContent";
 import SpotlightCard from "./SpotlightCard";
 
 type Props = {
   messages: Message[];
   streamingText: string;
+  streamingCitations: Citation[];
   phase: string;
+  isReceivingStream: boolean;
+  streamingMode?: "chat" | "ship30" | "artifact";
   onSuggestion: (prompt: string) => void;
+  onOpenArtifact: (artifactId: string) => void;
 };
 
 const prompts = [
@@ -18,11 +23,33 @@ const prompts = [
   "Draft a Ship 30 essay about excellent onboarding.",
 ];
 
-export default function ChatThread({ messages, streamingText, phase, onSuggestion }: Props) {
+function artifactMeta(message: Message) {
+  const artifactId = message.metadata?.artifact_id;
+  if (typeof artifactId !== "string") return null;
+  const title = message.metadata?.artifact_title;
+  const format = message.metadata?.artifact_format;
+  return {
+    id: artifactId,
+    title: typeof title === "string" ? title : "Artifact",
+    format: typeof format === "string" ? format : "html",
+  };
+}
+
+export default function ChatThread({
+  messages,
+  streamingText,
+  streamingCitations,
+  phase,
+  isReceivingStream,
+  streamingMode = "chat",
+  onSuggestion,
+  onOpenArtifact,
+}: Props) {
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => bottom.current?.scrollIntoView({ behavior: "smooth" }), [
     messages,
     streamingText,
+    streamingCitations,
     phase,
   ]);
 
@@ -48,36 +75,52 @@ export default function ChatThread({ messages, streamingText, phase, onSuggestio
 
   return (
     <div className="thread" aria-live="polite">
-      {messages.map((message) => (
+      {messages.map((message) => {
+        const artifact = message.role === "assistant" ? artifactMeta(message) : null;
+        return (
         <article className={`message ${message.role}`} key={message.id}>
           <div className="message-role">{message.role === "assistant" ? "Lenny" : "You"}</div>
           <div className="message-body">
             {message.role === "assistant" ? (
-              <ReactMarkdown>{message.content}</ReactMarkdown>
+              artifact ? (
+                <ArtifactCard
+                  title={artifact.title}
+                  format={artifact.format}
+                  onOpen={() => onOpenArtifact(artifact.id)}
+                />
+              ) : (
+                <MarkdownContent>{message.content}</MarkdownContent>
+              )
             ) : (
               <p>{message.content}</p>
             )}
           </div>
           {!!message.citations?.length && (
-            <div className="citations">
-              {message.citations.map((citation, index) => (
-                <CitationChip key={citation.chunk_id} citation={citation} index={index} />
-              ))}
-            </div>
+            <CitationPanel citations={message.citations} autoOpen />
           )}
         </article>
-      ))}
+        );
+      })}
 
-      {(streamingText || phase) && (
+      {(isReceivingStream && (streamingText || phase || streamingCitations.length > 0)) && (
         <article className="message assistant streaming">
           <div className="message-role">Lenny</div>
+          {!!streamingCitations.length && (
+            <CitationPanel citations={streamingCitations} autoOpen={false} />
+          )}
           <div className="message-body">
-            {streamingText ? (
-              <ReactMarkdown>{streamingText}</ReactMarkdown>
-            ) : (
+            {streamingMode === "artifact" ? (
+              phase ? (
+                <p className="phase"><LoaderCircle className="spin" size={16} /> {phase}</p>
+              ) : (
+                <p className="phase"><LoaderCircle className="spin" size={16} /> Creating artifact…</p>
+              )
+            ) : streamingText ? (
+              <MarkdownContent>{streamingText}</MarkdownContent>
+            ) : phase ? (
               <p className="phase"><LoaderCircle className="spin" size={16} /> {phase}</p>
-            )}
-            <span className="cursor" />
+            ) : null}
+            {isReceivingStream && streamingText && streamingMode !== "artifact" ? <span className="cursor" /> : null}
           </div>
         </article>
       )}

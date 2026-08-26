@@ -11,6 +11,7 @@ from app.models.user import User
 from app.schemas.auth import (
     AuthStatusResponse,
     LoginRequest,
+    LlmProviderUpdate,
     RegisterRequest,
     UserProfile,
 )
@@ -28,7 +29,7 @@ async def register(
 ):
     user = await auth_controller.register_user(payload, db)
     await auth_controller.issue_tokens(user, response, db)
-    return UserProfile.model_validate(user)
+    return auth_controller.to_user_profile(user)
 
 
 @router.post("/login", response_model=UserProfile)
@@ -40,12 +41,22 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ):
     user = await auth_controller.login_user(payload, response, db)
-    return UserProfile.model_validate(user)
+    return auth_controller.to_user_profile(user)
 
 
 @router.get("/me", response_model=UserProfile)
 async def get_me(user: User = Depends(get_current_user)):
-    return UserProfile.model_validate(user)
+    return auth_controller.to_user_profile(user)
+
+
+@router.patch("/me/llm-provider", response_model=UserProfile)
+async def set_llm_provider(
+    payload: LlmProviderUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    updated = await auth_controller.update_llm_provider(user, payload, db)
+    return auth_controller.to_user_profile(updated)
 
 
 @router.post("/refresh", response_model=AuthStatusResponse)

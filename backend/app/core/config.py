@@ -6,6 +6,13 @@ from typing import Any
 from pydantic import PostgresDsn, computed_field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_ENV_FILES = [
+    _REPO_ROOT / ".env",
+    Path(__file__).resolve().parents[2] / ".env",  # backend/.env fallback
+]
+_RESOLVED_ENV_FILE = next((str(p) for p in _ENV_FILES if p.is_file()), "../.env")
+
 
 class ModeEnum(str, Enum):
     development = "development"
@@ -21,7 +28,7 @@ class LLMProvider(str, Enum):
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         case_sensitive=True,
-        env_file="../.env",
+        env_file=_RESOLVED_ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -43,7 +50,7 @@ class Settings(BaseSettings):
     DATABASE_USER: str = "postgres"
     DATABASE_PASSWORD: str = "postgres"
     DATABASE_HOST: str = "localhost"
-    DATABASE_PORT: int = 5432
+    DATABASE_PORT: int = 5433
     DATABASE_NAME: str = "lenny_assistant"
 
     ASYNC_DATABASE_URI: PostgresDsn | str = ""
@@ -83,6 +90,7 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL_SUBDIR: str = "embeddings/jina-embeddings-v5-text-nano"
     EMBEDDING_DEVICE: str = "auto"
     EMBEDDING_DIMENSION: int = 768
+    PREWARM_EMBEDDINGS: bool = True
 
     # ── LLM ───────────────────────────────────────────────────
     LLM_PROVIDER: LLMProvider = LLMProvider.llamacpp
@@ -91,6 +99,8 @@ class Settings(BaseSettings):
     LLM_API_KEY: str = "not-needed"
     LLM_CONTEXT_SIZE: int = 8192
     LLM_MAX_TOKENS: int = 1800
+    SHIP30_MAX_TOKENS: int = 2400
+    ARTIFACT_MAX_TOKENS: int = 2200
     CHAT_MAX_HISTORY_MESSAGES: int = 6
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-sonnet-4-6"
@@ -111,6 +121,7 @@ class Settings(BaseSettings):
     RAG_CHUNK_SIZE: int = 1800
     RAG_CHUNK_OVERLAP: int = 250
     RAG_MIN_SCORE: float = 0.35
+    RAG_RETRIEVAL_LIMIT: int = 12
     INGEST_EMBED_BATCH_SIZE: int = 64
     INGEST_TORCH_THREADS: int = 0
     INGEST_EPISODE_SLEEP_MS: int = 0

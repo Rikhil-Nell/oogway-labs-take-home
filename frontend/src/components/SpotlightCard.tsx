@@ -9,7 +9,7 @@ interface SpotlightCardProps extends React.PropsWithChildren {
 export default function SpotlightCard({
   children,
   className = "",
-  spotlightColor = "rgba(168, 85, 247, 0.18)",
+  spotlightColor = "rgba(239, 68, 68, 0.16)",
 }: SpotlightCardProps) {
   const divRef = useRef<HTMLDivElement>(null);
 

@@ -1,14 +1,16 @@
-"""Streaming LLM adapters for local llama.cpp and Anthropic."""
+"""Streaming LLM adapters for local llama.cpp and Anthropic Messages API."""
 
 from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
-from typing import Any
 
 import httpx
 
 from app.core.config import LLMProvider, settings
+
+ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
+ANTHROPIC_VERSION = "2023-06-01"
 
 
 class LLMUnavailableError(RuntimeError):
@@ -18,6 +20,8 @@ class LLMUnavailableError(RuntimeError):
 async def _stream_llamacpp(
     system_prompt: str,
     messages: list[dict[str, str]],
+    *,
+    max_tokens: int | None = None,
 ) -> AsyncIterator[str]:
     url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
     payload = {
@@ -25,7 +29,7 @@ async def _stream_llamacpp(
         "messages": [{"role": "system", "content": system_prompt}, *messages],
         "stream": True,
         "temperature": 0.2,
-        "max_tokens": settings.LLM_MAX_TOKENS,
+        "max_tokens": max_tokens or settings.LLM_MAX_TOKENS,
     }
     headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"}
 
@@ -48,61 +52,96 @@ async def _stream_llamacpp(
         raise LLMUnavailableError(f"Local LLM unavailable at {url}: {exc}") from exc
 
 
-def _agent_prompt(messages: list[dict[str, str]]) -> str:
-    transcript = "\n\n".join(
-        f"{item['role'].upper()}:\n{item['content']}" for item in messages
-    )
-    return f"CONVERSATION:\n{transcript}"
+def _anthropic_messages(messages: list[dict[str, str]]) -> list[dict[str, str]]:
+    return [
+        {"role": message["role"], "content": message["content"]}
+        for message in messages
+        if message["role"] in {"user", "assistant"}
+    ]
 
 
-async def _stream_claude_agent_sdk(
+def _anthropic_stream_token(event: dict) -> str | None:
+    if event.get("type") != "content_block_delta":
+        return None
+    delta = event.get("delta") or {}
+    if delta.get("type") == "text_delta" and delta.get("text"):
+        return str(delta["text"])
+    return None
+
+
+async def _stream_anthropic_messages(
     system_prompt: str,
     messages: list[dict[str, str]],
+    *,
+    max_tokens: int | None = None,
+    model: str | None = None,
 ) -> AsyncIterator[str]:
+    """Stream via Anthropic Messages API (no Claude Code subprocess)."""
     if not settings.ANTHROPIC_API_KEY:
         raise LLMUnavailableError("ANTHROPIC_API_KEY is required for Anthropic mode")
 
-    try:
-        from claude_agent_sdk import ClaudeAgentOptions, query
-        from claude_agent_sdk.types import StreamEvent
-    except ImportError as exc:
-        raise LLMUnavailableError(
-            "Claude Agent SDK is not installed; run `uv sync --extra agent`"
-        ) from exc
+    payload = {
+        "model": model or settings.ANTHROPIC_MODEL,
+        "max_tokens": max_tokens or settings.LLM_MAX_TOKENS,
+        "system": system_prompt,
+        "messages": _anthropic_messages(messages),
+        "stream": True,
+        "temperature": 0.2,
+    }
+    headers = {
+        "x-api-key": settings.ANTHROPIC_API_KEY,
+        "anthropic-version": ANTHROPIC_VERSION,
+        "content-type": "application/json",
+    }
 
-    options = ClaudeAgentOptions(
-        model=settings.ANTHROPIC_MODEL,
-        include_partial_messages=True,
-        max_turns=1,
-        allowed_tools=[],
-        system_prompt=system_prompt,
-        env={"ANTHROPIC_API_KEY": settings.ANTHROPIC_API_KEY},
-    )
     try:
-        async for message in query(
-            prompt=_agent_prompt(messages),
-            options=options,
-        ):
-            if not isinstance(message, StreamEvent):
-                continue
-            event: dict[str, Any] = message.event
-            if event.get("type") != "content_block_delta":
-                continue
-            delta = event.get("delta", {})
-            if delta.get("type") == "text_delta" and delta.get("text"):
-                yield str(delta["text"])
-    except Exception as exc:
-        raise LLMUnavailableError(f"Anthropic Agent SDK request failed: {exc}") from exc
+        async with httpx.AsyncClient(timeout=None) as client:
+            async with client.stream(
+                "POST",
+                ANTHROPIC_MESSAGES_URL,
+                json=payload,
+                headers=headers,
+            ) as response:
+                if response.status_code >= 400:
+                    detail = (await response.aread()).decode("utf-8", errors="replace")
+                    raise LLMUnavailableError(
+                        f"Anthropic API error ({response.status_code}): {detail[:500]}"
+                    )
+
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    raw = line.removeprefix("data:").strip()
+                    if not raw:
+                        continue
+                    try:
+                        event = json.loads(raw)
+                    except json.JSONDecodeError:
+                        continue
+                    token = _anthropic_stream_token(event)
+                    if token:
+                        yield token
+    except LLMUnavailableError:
+        raise
+    except (httpx.HTTPError, OSError) as exc:
+        raise LLMUnavailableError(f"Anthropic API unavailable: {exc}") from exc
 
 
 async def stream_chat(
     system_prompt: str,
     messages: list[dict[str, str]],
+    *,
+    provider: LLMProvider | None = None,
+    max_tokens: int | None = None,
+    model: str | None = None,
 ) -> AsyncIterator[str]:
-    if settings.LLM_PROVIDER == LLMProvider.anthropic:
-        async for token in _stream_claude_agent_sdk(system_prompt, messages):
+    active = provider or settings.LLM_PROVIDER
+    if active == LLMProvider.anthropic:
+        async for token in _stream_anthropic_messages(
+            system_prompt, messages, max_tokens=max_tokens, model=model
+        ):
             yield token
         return
 
-    async for token in _stream_llamacpp(system_prompt, messages):
+    async for token in _stream_llamacpp(system_prompt, messages, max_tokens=max_tokens):
         yield token

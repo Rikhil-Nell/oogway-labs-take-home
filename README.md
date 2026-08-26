@@ -33,6 +33,8 @@ The API starts immediately; RAG data loads in the **background** (restore from s
 
 Options: `--force`, `--no-seed`, `--chat-only`, `--no-chat`
 
+**Configuration:** see [`docs/configuration.md`](docs/configuration.md) for `.env` profiles (evaluator vs local dev vs maintainer).
+
 ### RAG seed bundle (fast path)
 
 Full corpus embeddings are shipped as a **pg_dump tarball** so evaluators don't re-embed on CPU:
@@ -59,7 +61,7 @@ DB only: `docker compose up -d db`
 cp .env.example .env
 docker compose up -d db
 cd backend
-uv sync --extra rag
+uv sync
 uv run alembic upgrade head
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
@@ -80,7 +82,9 @@ docker compose up --build
 
 ### LLM provider
 
-Local Qwen through llama.cpp is the default. To use Claude Agent SDK instead:
+Local AI through llama.cpp (Qwen by default) is the default. Logged-in users can
+switch **Local AI ↔ Claude** in the app; the choice is saved per user. To make the
+server default Claude instead:
 
 ```env
 LLM_PROVIDER=anthropic
@@ -111,6 +115,43 @@ Modes are `chat`, `ship30`, and `artifact`. The response is Server-Sent Events:
 5. Select **Create artifact** and verify the right-hand Preview/Source panel.
 6. Restart Compose and confirm sessions/messages persist.
 7. Set `LLM_PROVIDER=anthropic` with a key and confirm the provider badge changes.
+
+## Tests
+
+From `backend/` (Postgres optional — integration tests skip when DB is down):
+
+```bash
+cd backend
+uv run alembic upgrade head   # when Postgres is running
+uv run pytest -q
+```
+
+| Area | Test files |
+|------|------------|
+| Health & config | `test_health.py`, `test_config.py` |
+| Auth | `test_auth.py` |
+| Chat & SSE | `test_chat.py` |
+| Artifacts | `test_artifacts.py` |
+| Agent prompts / memory | `test_agent_unit.py`, `test_memory.py` |
+| RAG planner | `test_rag_agent.py` |
+| Provider resolution | `test_provider.py` |
+
+Typical result: **23 passed**, **9 skipped** (DB-dependent) when Postgres is not running.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---------|--------------|-----|
+| Chat returns “Local LLM unavailable” | `llm` container down or models missing | Run `.\scripts\setup.ps1`; `docker compose up llm` or full stack |
+| No citations / “corpus not ready” | RAG seed still restoring | Watch `GET /api/v1/rag/status` until `ready: true` (~2–5 min with seed bundle) |
+| `/health/db` fails | Postgres not up or wrong port | `docker compose up -d db`; use port **5433** on host |
+| Claude toggle greyed out | No API key | Set `ANTHROPIC_API_KEY` in `.env`, restart API |
+| Registration 403 | Closed eval environment | Set `ALLOW_REGISTRATION=true` in `.env` |
+| Artifact panel empty | Stream still running or HTML parse error | Wait for `artifact` SSE event; check browser console |
+| Slow first artifact (Claude) | Full RAG + long generation | Normal for Sonnet; progress shows in UI during draft |
+| Alembic errors on upgrade | Stale DB volume | `docker compose down -v` (destroys data) then `up` + migrate |
+
+Logs: `docker compose logs -f api` for retrieval phase, provider, and errors.
 
 ## Repository layout
 

@@ -9,23 +9,41 @@ import logging
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.db.database import AsyncSessionLocal
-from app.rag.corpus import ensure_corpus
 from app.rag.ingest import episode_count, ingest_corpus
+from app.rag.ingest_state import (
+    IngestPhase,
+    mark_ingest_failed,
+    mark_ingest_ready,
+    mark_ingest_skipped,
+    mark_ingest_started,
+)
+from app.rag.corpus import ensure_corpus
+from app.rag.embeddings import embed_query, embedding_model_ready
 from app.rag.restore import restore_seed_bundle
 from app.rag.seed_bundle import bundle_is_ready, download_seed_bundle
 
 logger = logging.getLogger(__name__)
 
 
-def _corpus_episode_total() -> int:
+def _corpus_episode_total_on_disk() -> int | None:
     target_dir = settings.transcript_repo_dir_resolved
-    ensure_corpus(target_dir)
     episodes_dir = target_dir / "episodes"
+    if not episodes_dir.is_dir():
+        return None
     return sum(
         1
         for episode_dir in episodes_dir.iterdir()
         if episode_dir.is_dir() and (episode_dir / "transcript.md").is_file()
     )
+
+
+def _corpus_episode_total() -> int:
+    on_disk = _corpus_episode_total_on_disk()
+    if on_disk:
+        return on_disk
+    target_dir = settings.transcript_repo_dir_resolved
+    ensure_corpus(target_dir)
+    return _corpus_episode_total_on_disk() or 0
 
 
 async def run_seed(*, force: bool = False) -> dict[str, int | bool]:
@@ -53,27 +71,50 @@ async def _try_restore(session) -> dict[str, int | bool] | None:
     return None
 
 
-async def seed_background() -> None:
-    """Non-blocking startup path: restore tarball first, else embed corpus."""
-    if settings.MODE.value == "testing":
-        await mark_ingest_skipped("Testing mode — ingest disabled")
+async def prewarm_embeddings_if_ready() -> None:
+    """Load the query embedding model after startup so the first chat is fast."""
+    if not settings.PREWARM_EMBEDDINGS or not embedding_model_ready():
         return
-
-    if not settings.AUTO_INGEST and not settings.AUTO_RESTORE_SEED:
-        await mark_ingest_skipped("AUTO_INGEST and AUTO_RESTORE_SEED disabled")
-        return
-
-    await mark_ingest_started(IngestPhase.PENDING, "Checking RAG corpus")
 
     try:
         async with AsyncSessionLocal() as session:
+            if await episode_count(session) == 0:
+                return
+    except Exception as exc:
+        logger.warning("Skipping embedding prewarm — database unavailable: %s", exc)
+        return
+
+    try:
+        await asyncio.to_thread(lambda: embed_query("product growth"))
+        logger.info("Embedding model prewarmed for RAG retrieval")
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        logger.warning("Embedding prewarm failed: %s", exc)
+
+
+async def seed_background() -> None:
+    """Non-blocking startup path: restore tarball first, else embed corpus."""
+    try:
+        if settings.MODE.value == "testing":
+            await mark_ingest_skipped("Testing mode — ingest disabled")
+            return
+
+        if not settings.AUTO_INGEST and not settings.AUTO_RESTORE_SEED:
+            await mark_ingest_skipped("AUTO_INGEST and AUTO_RESTORE_SEED disabled")
+            return
+
+        await mark_ingest_started(IngestPhase.PENDING, "Checking RAG corpus")
+
+        async with AsyncSessionLocal() as session:
             existing = await episode_count(session)
-            corpus_total = _corpus_episode_total()
-            if existing > 0 and existing >= corpus_total:
+            corpus_total = await asyncio.to_thread(_corpus_episode_total_on_disk)
+
+            if existing > 0 and corpus_total and existing >= corpus_total:
                 await mark_ingest_ready(episodes=existing, message="RAG corpus already loaded")
                 return
 
-            if existing > 0:
+            if existing > 0 and corpus_total:
                 logger.warning(
                     "Partial RAG corpus detected (%d / %d episodes) — resuming ingest",
                     existing,
@@ -109,13 +150,22 @@ async def seed_background() -> None:
                 episodes=episodes,
                 message=f"Ingested {episodes} episodes with embeddings",
             )
+    except asyncio.CancelledError:
+        logger.info("Background ingest cancelled during shutdown")
+        raise
     except Exception as exc:
         logger.error("Background seed failed: %s", exc, exc_info=True)
         await mark_ingest_failed(str(exc))
 
 
 def launch_seed_background() -> asyncio.Task:
-    return asyncio.create_task(seed_background(), name="rag-seed-background")
+    async def _deferred_start() -> None:
+        # Let the server bind and serve health checks before heavy ingest work.
+        await asyncio.sleep(1)
+        await seed_background()
+        await prewarm_embeddings_if_ready()
+
+    return asyncio.create_task(_deferred_start(), name="rag-seed-background")
 
 
 async def seed_if_empty() -> None:

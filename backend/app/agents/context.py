@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable
 
-from app.core.config import settings
 from app.models.message import Message
 from app.schemas.rag import ChunkHit
+from app.schemas.session import ChatMode
 
 
 @dataclass(frozen=True)
@@ -16,8 +16,16 @@ class ChatTurn:
     content: str
 
 
-def recent_history(messages: Iterable[Message]) -> list[ChatTurn]:
-    items = list(messages)[-settings.CHAT_MAX_HISTORY_MESSAGES :]
+def recent_history(
+    messages: Iterable[Message],
+    *,
+    mode: ChatMode = ChatMode.CHAT,
+    limit: int | None = None,
+) -> list[ChatTurn]:
+    from app.agents.prompts import history_limit_for_mode
+
+    cap = limit if limit is not None else history_limit_for_mode(mode)
+    items = list(messages)[-cap:]
     return [
         ChatTurn(role=item.role, content=item.content)
         for item in items
@@ -48,11 +56,9 @@ def build_messages(
     hits: list[ChunkHit],
 ) -> list[dict[str, str]]:
     messages = [{"role": turn.role, "content": turn.content} for turn in history]
-    sources = source_context(hits)
-    messages.append(
-        {
-            "role": "user",
-            "content": f"{user_content.strip()}\n\nSOURCES:\n{sources or 'No relevant sources found.'}",
-        }
-    )
+    body = user_content.strip()
+    if hits:
+        sources = source_context(hits)
+        body = f"{body}\n\nSOURCES:\n{sources}"
+    messages.append({"role": "user", "content": body})
     return messages

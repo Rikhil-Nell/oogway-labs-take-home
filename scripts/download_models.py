@@ -2,9 +2,10 @@
 """Download local chat (GGUF) and embedding models into ./models.
 
 Run from repo root:
-    cd backend && uv sync --extra rag && uv run python ../scripts/download_models.py
+    .\\scripts\\download-models.ps1
+    ./scripts/download-models.sh
 
-Or with the shell/PowerShell wrappers in scripts/.
+Or: cd backend && uv run --no-sync python ../scripts/download_models.py
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ def _require_hub():
     except ImportError as exc:
         print(
             "huggingface_hub is required. Install with:\n"
-            "  cd backend && uv sync --extra rag",
+            "  .\\scripts\\sync-backend.ps1",
             file=sys.stderr,
         )
         raise SystemExit(1) from exc

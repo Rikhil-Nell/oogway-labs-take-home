@@ -1,0 +1,7 @@
+# Large model artifacts — downloaded via scripts/download_models.py
+*.gguf
+*.bin
+*.safetensors
+embeddings/**/*
+!embeddings/.gitkeep
+.cache/

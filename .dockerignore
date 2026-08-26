@@ -1,0 +1,12 @@
+.git
+.cursor
+.env
+data
+models
+frontend/node_modules
+frontend/dist
+backend/.venv
+**/__pycache__
+**/*.pyc
+**/*.log
+agent-transcripts

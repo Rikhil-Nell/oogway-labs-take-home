@@ -6,7 +6,7 @@
 
 ```text
 ┌─────────────────────────────────────────────────────────────┐
-│  Frontend (SolidJS + Vite)                                  │
+│  Frontend (React + Vite + React Bits)                       │
 │  Chat │ Citation chips │ Artifact viewer │ LLM badge        │
 └───────────────────────────┬─────────────────────────────────┘
                             │ HTTP / SSE
@@ -26,7 +26,7 @@
         ▼
 ┌───────────────┐
 │ LLM providers │
-│ Ollama (demo) │
+│ llama.cpp     │
 │ Anthropic     │
 └───────────────┘
 ```
@@ -46,11 +46,11 @@ oogway-labs-take-home/
 │   │   ├── core/      # config, logging
 │   │   ├── db/
 │   │   ├── models/    # SQLModel tables
-│   │   ├── agents/    # Claude Agent SDK (planned)
-│   │   ├── rag/       # ingest, retrieve (planned)
+│   │   ├── agents/    # local + Claude adapters, orchestration
+│   │   ├── rag/       # ingest, retrieve, seed restore
 │   │   └── schemas/
 │   └── alembic/
-├── frontend/          # SolidJS + Vite (planned)
+├── frontend/          # React + Vite + Tailwind + React Bits
 ├── docs/
 ├── agent-transcripts/
 ├── docker-compose.yml
@@ -140,7 +140,7 @@ Lenny transcript repo (files)
         ▼
   Ingest script/job
   · parse / chunk
-  · embed (Ollama or cloud embedder)
+  · embed (local Jina v5)
   · store in transcript_chunks
         │
         ▼
@@ -158,7 +158,7 @@ Lenny transcript repo (files)
 
 **Traceability:** Each chunk retains `source_id`, `source_title`, and excerpt for citation chip expansion.
 
-*Ingestion trigger (startup vs manual script) — TBD after corpus review.*
+Ingestion restores a pre-built seed in the background, then falls back to full local embedding.
 
 ---
 
@@ -179,13 +179,13 @@ Router logic: agent classifies intent → invokes tool with retrieved context �
 ## 7. LLM configuration
 
 ```env
-LLM_PROVIDER=ollama          # ollama | anthropic
-OLLAMA_BASE_URL=http://...
-OLLAMA_MODEL=...             # TBD after laptop benchmarks
+LLM_PROVIDER=llamacpp        # llamacpp | anthropic
+LLM_BASE_URL=http://llm:8080/v1
+LLM_MODEL=qwen3.5-9b
 ANTHROPIC_API_KEY=           # optional cloud
 ```
 
-- **Demo default:** Ollama
+- **Demo default:** llama.cpp serving Qwen 3.5 9B
 - **Agent SDK:** Anthropic when cloud path selected
 - **Toggle:** env + UI badge; documented fallback if provider unreachable
 - **No code changes** to switch providers — config layer only
@@ -213,7 +213,7 @@ Policy documented here; implementation in frontend viewer + optional backend val
 - **Health:** `/health`, `/health/db`
 - **Graceful degradation:**
   - Missing API keys → clear 503/message
-  - Ollama down → user-facing error, no stack trace leak
+  - llama.cpp down → user-facing error, no stack trace leak
   - Empty retrieval → honest assistant response
   - DB connection failure → health endpoint red, chat blocked
 
@@ -233,7 +233,7 @@ Policy documented here; implementation in frontend viewer + optional backend val
 ```bash
 docker compose up -d db
 cd backend && uv run alembic upgrade head && uv run uvicorn app.main:app --reload
-cd frontend && npm run dev   # planned
+cd frontend && npm run dev
 ```
 
 ---
@@ -260,7 +260,7 @@ cd frontend && npm run dev   # planned
 
 ## 13. Open technical items
 
-- Ollama model for chat vs embeddings (may differ)
+- Local chat and embedding models are separate by design
 - Ingestion: startup auto-ingest vs `make ingest`
 - SSE vs WebSocket for chat streaming
 - Citation chip API shape: citations embedded in message JSON vs separate table

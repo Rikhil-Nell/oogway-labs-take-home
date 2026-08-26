@@ -5,7 +5,7 @@
 ## 1. Design goals
 
 - **Feel like Claude** — familiar chat + artifact split; minimal learning curve for product teams
-- **Snappy** — instant session switches, responsive input, streaming answers; SolidJS for fine-grained reactivity without virtual DOM overhead
+- **Snappy** — instant session switches, responsive input, and streamed SSE answers
 - **Trust-first** — citations visible but unobtrusive; grounding beats polish
 - **Department-versatile** — same layout serves research (Growth PM) and content (Product Marketer) workflows
 
@@ -27,7 +27,7 @@ App
     └── Rendered Markdown or sandboxed HTML
 ```
 
-**Header (minimal):** app name, active LLM provider badge (Ollama / Anthropic), settings link.
+**Header (minimal):** app name, active LLM provider badge (Qwen / Anthropic), settings link.
 
 ---
 
@@ -51,7 +51,7 @@ App
 - Distinguish retrieval vs generation in debug/logs; UI shows single cohesive loading state
 
 ### Error states
-- Ollama unavailable → banner + retry; suggest checking `OLLAMA_*` env
+- llama.cpp unavailable → banner + retry; suggest checking `LLM_BASE_URL`
 - Empty retrieval → assistant explains corpus gap honestly
 - DB down → health banner; chat disabled
 
@@ -113,14 +113,14 @@ Primary target: **desktop** (internal tool). Mobile is best-effort, not v1 prior
 
 ---
 
-## 8. Frontend stack (planned)
+## 8. Frontend stack
 
 | Choice | Rationale |
 |--------|-----------|
-| **SolidJS** | Fine-grained reactivity; snappy updates during streaming chat |
+| **React** | React Bits registry compatibility and evaluator-familiar ecosystem |
 | **Vite** | Fast dev server; aligns with backend local workflow |
 | **Tailwind CSS** | Utility-first; rapid Claude-like layout |
-| **Solid Router** | Session routes optional (`/chat/:sessionId`) |
+| **React Bits / shadcn registry** | Polished open-code interaction components |
 
 Component scope: chat thread, composer, citation chip, artifact viewer, sidebar, settings drawer, provider badge.
 
@@ -131,9 +131,9 @@ Component scope: chat thread, composer, citation chip, artifact viewer, sidebar,
 | Decision | Alternative considered | Why |
 |----------|---------------------|-----|
 | Citation chips vs footnotes | Inline `[1]` links | Chips keep chat clean; detail on demand |
-| SolidJS vs React | React (larger ecosystem) | Snappiness for streaming; author familiarity |
+| React vs SolidJS | SolidJS fine-grained reactivity | React Bits registry and implementation speed |
 | Artifact panel vs inline only | Markdown in chat bubble | Brief requires Claude Artifacts-style viewer |
-| Anonymous sessions | Login | Local eval reproducibility |
+| Username/password auth | Anonymous sessions | Persistent, user-scoped evaluator sessions |
 
 ---
 

@@ -2,36 +2,123 @@
 
 Take-home project for the Forward Deployed Engineer role.
 
-## Quick start
+## Quick start (evaluators)
 
-### API + database (Docker Compose)
+```powershell
+cp .env.example .env
+.\scripts\setup.ps1              # parallel: chat model + embeddings + RAG seed
+docker compose up --build
+```
+
+```bash
+cp .env.example .env
+./scripts/setup.sh
+docker compose up --build
+```
+
+- API: http://localhost:8000
+- Docs: http://localhost:8000/docs
+- App: http://localhost:5173
+- RAG progress: http://localhost:8000/api/v1/rag/status
+
+The API starts immediately; RAG data loads in the **background** (restore from seed bundle ~2–5 min, or slow embed fallback).
+
+### What `setup.ps1` downloads (in parallel)
+
+| Asset | Size | Time (typical) |
+|-------|------|----------------|
+| Qwen 3.5 9B Q4_K_M (chat) | ~5.7 GB | 10–30 min |
+| Jina v5 text nano (embeddings) | ~600 MB | 2–5 min |
+| RAG seed bundle (303 episodes + vectors) | ~50–100 MB | 1–3 min |
+
+Options: `--force`, `--no-seed`, `--chat-only`, `--no-chat`
+
+### RAG seed bundle (fast path)
+
+Full corpus embeddings are shipped as a **pg_dump tarball** so evaluators don't re-embed on CPU:
+
+1. **You (maintainer, once):** run full ingest, then `.\scripts\build-seed-bundle.ps1` → upload `data/seed/lenny-rag-seed-v1.tar.gz` to HuggingFace
+2. **Evaluators:** set `SEED_BUNDLE_HF_REPO` in `.env` (or `SEED_BUNDLE_URL`); `setup.ps1` downloads it
+3. **On API start:** background `pg_restore` loads all 303 episodes (~2–5 min)
+
+If no bundle is configured, the API falls back to background ingest (~60–120 min
+on a typical CPU) — all episodes, no subset. The API remains available while it runs.
+
+### API + database only
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-- API: http://localhost:8000
-- Docs: http://localhost:8000/docs
-- DB only: `docker compose up -d db`
+DB only: `docker compose up -d db`
 
-### Local API with Docker DB
+### Local API with Docker DB (dev)
 
 ```bash
 cp .env.example .env
 docker compose up -d db
 cd backend
-uv sync
+uv sync --extra rag
 uv run alembic upgrade head
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
+> **Port 5433:** Docker Postgres maps to host port **5433** to avoid conflicting with local PostgreSQL on 5432.
+
+### Full stack in Docker
+
+Requires NVIDIA GPU + [setup script](#quick-start-evaluators) first:
+
+```bash
+docker compose up --build
+```
+
+- llama.cpp: http://localhost:8080/v1
+- Postgres: localhost:5433
+- React app: http://localhost:5173
+
+### LLM provider
+
+Local Qwen through llama.cpp is the default. To use Claude Agent SDK instead:
+
+```env
+LLM_PROVIDER=anthropic
+ANTHROPIC_API_KEY=...
+ANTHROPIC_MODEL=claude-sonnet-4-6
+```
+
+Both providers share the same bounded history, RAG context, citations, Ship 30,
+and artifact pipeline.
+
+## Chat API
+
+`POST /api/v1/sessions/{id}/chat` accepts:
+
+```json
+{ "content": "How do guests approach retention?", "mode": "chat" }
+```
+
+Modes are `chat`, `ship30`, and `artifact`. The response is Server-Sent Events:
+`status`, `token`, `citation`, `artifact`, `done`, or `error`.
+
+## Manual evaluator checklist
+
+1. Register, create a conversation, and confirm it appears in the sidebar.
+2. Ask “How do Lenny's guests approach product-led growth?” and expand a citation.
+3. Ask a follow-up; confirm the previous turn remains in context.
+4. Select **Ship 30 essay** and verify a structured 1,000–1,400 word response.
+5. Select **Create artifact** and verify the right-hand Preview/Source panel.
+6. Restart Compose and confirm sessions/messages persist.
+7. Set `LLM_PROVIDER=anthropic` with a key and confirm the provider badge changes.
+
 ## Repository layout
 
 ```text
-backend/          FastAPI app, Alembic, uv project
-frontend/         SolidJS + Vite (planned)
+backend/          FastAPI, agent loop, RAG, Alembic
+frontend/         React + Vite + Tailwind + React Bits
 docs/             PRD.md, design.md, architecture.md
+scripts/          setup.py, download_models.py, seed builders
 agent-transcripts/
 docker-compose.yml
 Dockerfile

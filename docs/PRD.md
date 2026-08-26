@@ -42,7 +42,7 @@ Lenny's Podcast is a rich knowledge base (100+ episodes, world-class PM/growth g
 | Untrusted generic AI advice | Strict grounding; "not in corpus" when unsupported |
 | Context lost between tools | Chat + artifact viewer in one product |
 | Manual essay formatting | Ship 30 skill with encoded writing rules |
-| Model/prompt complexity | Config-driven LLM toggle; Ollama default for demo |
+| Model/prompt complexity | Config-driven LLM toggle; llama.cpp/Qwen default |
 
 ### Success metrics
 
@@ -59,8 +59,8 @@ Lenny's Podcast is a rich knowledge base (100+ episodes, world-class PM/growth g
 | Assumption | Rationale |
 |------------|-----------|
 | Single-tenant **local demo** | Assignment evaluates via clone-and-run, not cloud deploy |
-| **Anonymous sessions** (UUID) | Brief requires session persistence, not OAuth |
-| **Ollama is demo default** | Assignment mandates local model for submission; specific model TBD after laptop benchmarking |
+| **Username/password auth** | JWT httpOnly cookies keep local evaluator sessions persistent |
+| **llama.cpp is demo default** | Qwen 3.5 9B runs locally; Claude Agent SDK is optional |
 | Transcripts **pre-ingested** via script or startup job | Evaluator should not scrape the web at runtime |
 | Users trust **citations over fluency** | Prefer honest gaps over confident hallucination |
 | **Claude Agent SDK** for agent layer | Aligns with brief; skills/tools for chat, Ship 30, artifacts |
@@ -78,7 +78,7 @@ Lenny's Podcast is a rich knowledge base (100+ episodes, world-class PM/growth g
 - Grounded conversational assistant (follow-ups, session context)
 - Ship 30 for 30 content skill (~1,250 words, structured format)
 - Artifact generation (Markdown / HTML) + in-app viewer with HTML sanitization
-- LLM config: Ollama (demo) + cloud provider (Anthropic via Agent SDK)
+- LLM config: llama.cpp/Qwen (demo) + Anthropic via Claude Agent SDK
 - Docker Compose one-command startup, `.env.example`, structured logs
 - Automated tests on critical API paths + manual UI test plan
 - Agent transcripts folder
@@ -131,7 +131,7 @@ Mapped to assignment sections:
 | 3.1 | FastAPI, sessions, PostgreSQL | New chat, isolated context, persisted messages |
 | 3.1 | Claude Agent SDK | Agent routes chat / Ship 30 / artifacts |
 | 3.1 | API quality | Validation, structured errors, `/health`, `/health/db` |
-| 3.2 | LLM toggle | Ollama default; cloud optional; visible in UI/config |
+| 3.2 | LLM toggle | llama.cpp default; cloud optional; visible in UI/config |
 | 3.3 | Knowledge base | Ingest, chunk, index, cite sources |
 | 4.1 | Grounded chat | RAG, follow-ups, honest "don't know" |
 | 4.2 | Ship 30 skill | Dedicated skill with encoded writing principles |
@@ -150,7 +150,7 @@ Mapped to assignment sections:
 - [ ] Create new session; messages persist after refresh
 - [ ] Ask PM/growth question → answer includes citation chip(s) or explicit "not covered"
 - [ ] Follow-up uses prior context
-- [ ] Stop Ollama → clear error, app does not crash
+- [ ] Stop llama.cpp → clear error, app does not crash
 
 ### Ship 30
 - [ ] Invoke skill → ~1,250 word structured essay
@@ -173,7 +173,7 @@ Mapped to assignment sections:
 | Risk | Mitigation |
 |------|------------|
 | **Hallucination** | RAG + citation requirement; agent instructed to refuse unsupported claims |
-| **Local model quality** | Ollama model benchmarked on laptop; cloud fallback documented |
+| **Local model quality** | Qwen model runs through llama.cpp; cloud fallback documented |
 | **Latency** | Retrieval + local inference may be slow; streaming responses in UI |
 | **HTML XSS in artifacts** | Sanitize / iframe sandbox; document permitted tags |
 | **Ingestion freshness** | v1: static ingest at deploy; no live scrape |
@@ -186,16 +186,16 @@ Mapped to assignment sections:
 | Phase | Deliverable | Status |
 |-------|-------------|--------|
 | 1 | Backend scaffold, DB, sessions, Compose | Done |
-| 2 | Transcript ingestion + RAG + citations | Planned |
-| 3 | Claude Agent SDK (chat, Ship 30, artifacts) | Planned |
-| 4 | SolidJS frontend (chat + artifact panel) | Planned |
-| 5 | Ollama benchmarking + LLM toggle in UI | Planned |
-| 6 | Tests, agent transcripts, demo video | Planned |
+| 2 | Transcript ingestion + RAG + citations | Complete |
+| 3 | Claude Agent SDK (chat, Ship 30, artifacts) | Complete |
+| 4 | React frontend (chat + artifact panel) | Complete |
+| 5 | llama.cpp local + Claude provider toggle | Complete |
+| 6 | Tests, agent transcripts, demo video | In progress |
 
 ---
 
 ## 10. Open items (TBD)
 
-- **Ollama model selection** — benchmark retrieval-capable models on target laptop
+- **Seed distribution** — publish the generated pg_dump tarball to HuggingFace
 - **Ingestion strategy** — startup job vs explicit `ingest` script (decide after corpus review)
 - **Citation chip detail** — exact expanded view content (episode title, guest, excerpt)

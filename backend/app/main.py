@@ -3,6 +3,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.middleware.cors import CORSMiddleware
@@ -10,6 +12,8 @@ from starlette.middleware.cors import CORSMiddleware
 from app.api.v1.api import router
 from app.core.config import settings
 from app.core.logging import configure_logging
+from app.core.middleware import RequestMetricsMiddleware
+from app.core.rate_limit import limiter
 from app.db.database import engine, get_db
 
 configure_logging()
@@ -34,6 +38,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
@@ -51,6 +58,7 @@ ALLOWED_ORIGINS = [
     "http://127.0.0.1:3000",
 ]
 
+app.add_middleware(RequestMetricsMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,

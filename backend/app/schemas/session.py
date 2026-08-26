@@ -1,8 +1,30 @@
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ChatMode(StrEnum):
+    CHAT = "chat"
+    SHIP30 = "ship30"
+    ARTIFACT = "artifact"
+
+
+class ChatRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=20_000)
+    mode: ChatMode = ChatMode.CHAT
+
+
+class CitationRef(BaseModel):
+    chunk_id: UUID
+    episode_id: UUID
+    guest: str
+    title: str
+    youtube_url: str | None = None
+    excerpt: str
+    score: float
 
 
 class SessionCreate(BaseModel):
@@ -27,5 +49,20 @@ class MessageRead(BaseModel):
     session_id: UUID
     role: str
     content: str
+    citations: list[CitationRef] | None = None
+    metadata: dict[str, Any] | None = None
     created_at: datetime
     updated_at: datetime | None
+
+    @classmethod
+    def from_message(cls, message: Any) -> "MessageRead":
+        return cls(
+            id=message.id,
+            session_id=message.session_id,
+            role=message.role,
+            content=message.content,
+            citations=message.citations,
+            metadata=message.extra_data,
+            created_at=message.created_at,
+            updated_at=message.updated_at,
+        )

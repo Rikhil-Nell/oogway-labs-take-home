@@ -1,0 +1,31 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+backend/.venv/
+
+# Node (frontend)
+node_modules/
+dist/
+build/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Data & logs
+*.log
+data/
+
+# Agent transcripts — keep folder, ignore local scratch
+agent-transcripts/*.local.*
+Forward_Deployed_Engineer_Take_Home_Assignment.docx
+Forward_Deployed_Engineer_Take_Home_Assignment.pdf

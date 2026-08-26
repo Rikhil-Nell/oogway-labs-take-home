@@ -60,10 +60,10 @@ Lenny's Podcast is a rich knowledge base (100+ episodes, world-class PM/growth g
 |------------|-----------|
 | Single-tenant **local demo** | Assignment evaluates via clone-and-run, not cloud deploy |
 | **Username/password auth** | JWT httpOnly cookies keep local evaluator sessions persistent |
-| **llama.cpp is demo default** | Qwen 3.5 9B runs locally; Claude Agent SDK is optional |
+| **llama.cpp is demo default** | Qwen 3.5 9B runs locally (assignment mentions Ollama; llama.cpp chosen for OpenAI-compatible Docker GPU serving) |
 | Transcripts **pre-ingested** via script or startup job | Evaluator should not scrape the web at runtime |
 | Users trust **citations over fluency** | Prefer honest gaps over confident hallucination |
-| **Claude Agent SDK** for agent layer | Aligns with brief; skills/tools for chat, Ship 30, artifacts |
+| **Custom agent orchestrator** | FastAPI-owned loop with mode routing (chat / Ship 30 / artifact), agentic RAG tools, and dual LLM adapters — not the Claude Agent SDK subprocess |
 | Citations shown as **compact UI chips** | Expand on click for full source detail — keeps chat scannable |
 | Product-side department is primary audience | Versatile tool; research and content workflows equally supported |
 
@@ -78,7 +78,8 @@ Lenny's Podcast is a rich knowledge base (100+ episodes, world-class PM/growth g
 - Grounded conversational assistant (follow-ups, session context)
 - Ship 30 for 30 content skill (~1,250 words, structured format)
 - Artifact generation (Markdown / HTML) + in-app viewer with HTML sanitization
-- LLM config: llama.cpp/Qwen (demo) + Anthropic via Claude Agent SDK
+- Username/password auth (JWT httpOnly cookies, refresh rotation)
+- LLM config: llama.cpp/Qwen (demo) + Anthropic Messages API (cloud toggle)
 - Docker Compose one-command startup, `.env.example`, structured logs
 - Automated tests on critical API paths + manual UI test plan
 - Agent transcripts folder
@@ -87,7 +88,7 @@ Lenny's Podcast is a rich knowledge base (100+ episodes, world-class PM/growth g
 
 | Excluded | Why |
 |----------|-----|
-| Google OAuth / user accounts | Evaluator friction; not in brief |
+| Google OAuth / SSO | Not in brief; username/password keeps local demo simple |
 | Supabase / Railway | Local Postgres + Compose is more reproducible |
 | Live transcript scraping / refresh | Out of scope for take-home |
 | Multi-tenant admin, billing, RBAC | Internal demo, not SaaS |
@@ -129,7 +130,7 @@ Mapped to assignment sections:
 | # | Requirement | Acceptance hint |
 |---|-------------|-----------------|
 | 3.1 | FastAPI, sessions, PostgreSQL | New chat, isolated context, persisted messages |
-| 3.1 | Claude Agent SDK | Agent routes chat / Ship 30 / artifacts |
+| 3.1 | Agent layer | Orchestrator routes chat / Ship 30 / artifacts; agentic RAG when needed |
 | 3.1 | API quality | Validation, structured errors, `/health`, `/health/db` |
 | 3.2 | LLM toggle | llama.cpp default; cloud optional; visible in UI/config |
 | 3.3 | Knowledge base | Ingest, chunk, index, cite sources |
@@ -177,7 +178,7 @@ Mapped to assignment sections:
 | **Latency** | Retrieval + local inference may be slow; streaming responses in UI |
 | **HTML XSS in artifacts** | Sanitize / iframe sandbox; document permitted tags |
 | **Ingestion freshness** | v1: static ingest at deploy; no live scrape |
-| **Agent SDK vs custom stack** | Claude Agent SDK chosen for brief alignment; skills define boundaries |
+| **Agent SDK vs custom stack** | Custom orchestrator chosen for dual-provider SSE streaming, Docker reproducibility, and explicit mode/skill boundaries without a Claude Code subprocess |
 
 ---
 
@@ -187,7 +188,7 @@ Mapped to assignment sections:
 |-------|-------------|--------|
 | 1 | Backend scaffold, DB, sessions, Compose | Done |
 | 2 | Transcript ingestion + RAG + citations | Complete |
-| 3 | Claude Agent SDK (chat, Ship 30, artifacts) | Complete |
+| 3 | Agent orchestrator (chat, Ship 30, artifacts, agentic RAG) | Complete |
 | 4 | React frontend (chat + artifact panel) | Complete |
 | 5 | llama.cpp local + Claude provider toggle | Complete |
 | 6 | Tests, agent transcripts, demo video | In progress |

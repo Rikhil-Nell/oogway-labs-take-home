@@ -35,8 +35,9 @@ async def lifespan(app: FastAPI):
     yield
     ingest_task = getattr(app.state, "ingest_task", None)
     if ingest_task is not None:
-        ingest_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
+        if not ingest_task.done():
+            ingest_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
             await ingest_task
     await engine.dispose()
 

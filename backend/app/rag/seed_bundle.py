@@ -258,7 +258,7 @@ def download_seed_bundle(*, force: bool = False) -> Path | None:
             from huggingface_hub import hf_hub_download
         except ImportError as exc:
             raise RuntimeError(
-                "huggingface_hub required to download seed bundle — uv sync --extra rag"
+                "huggingface_hub required to download seed bundle — run scripts/sync-backend.ps1"
             ) from exc
 
         archive.parent.mkdir(parents=True, exist_ok=True)

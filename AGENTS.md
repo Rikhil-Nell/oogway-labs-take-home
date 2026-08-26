@@ -8,7 +8,7 @@ Internal AI assistant over Lenny's Podcast transcripts. Monorepo: `backend/` (Fa
 
 **Read first:** [`docs/PROJECT.md`](docs/PROJECT.md) — living scope, status, and conventions. Update it when you change architecture, models, or phase status.
 
-**Product context:** [`docs/PRD.md`](docs/PRD.md) · **UI:** [`docs/design.md`](docs/design.md) · **System:** [`docs/architecture.md`](docs/architecture.md)
+**Product context:** [`docs/PRD.md`](docs/PRD.md) · **UI:** [`docs/design.md`](docs/design.md) · **System:** [`docs/architecture.md`](docs/architecture.md) · **Env:** [`docs/configuration.md`](docs/configuration.md)
 
 ## Stack (backend)
 
@@ -18,8 +18,8 @@ Internal AI assistant over Lenny's Podcast transcripts. Monorepo: `backend/` (Fa
 | ORM | SQLModel (SQLAlchemy metadata for Alembic) |
 | DB | PostgreSQL + pgvector (Docker) |
 | Migrations | Alembic async (`backend/alembic/env.py` — do not rewrite; matches traction pattern) |
-| Package manager | uv (`cd backend && uv sync`) |
-| Agent layer | Local llama.cpp + Claude Agent SDK adapters |
+| Package manager | uv — **`scripts/sync-backend.ps1`** to install deps; never `uv sync --extra X` alone |
+| Agent layer | Custom orchestrator (`app/agents/orchestrator.py`); llama.cpp + Anthropic Messages API |
 | Auth | Username/password, bcrypt, JWT httpOnly cookies + refresh rotation |
 
 ## Backend layout
@@ -65,6 +65,12 @@ backend/app/
 # First-time setup (parallel downloads + Rich UI)
 ./scripts/setup.sh             # or .\scripts\setup.ps1 on Windows
 
+# Refresh backend deps only (safe — does not uninstall other packages)
+./scripts/sync-backend.sh
+
+# Optional: CUDA torch for fast local RAG ingest (NVIDIA GPU)
+./scripts/install-cuda-torch.sh
+
 # Or download models only (~6 GB)
 ./scripts/download-models.sh
 
@@ -86,6 +92,8 @@ cd backend && uv run pytest -q
 # Full stack
 docker compose up --build
 ```
+
+**uv rule:** Only `sync-backend.*` runs `uv sync`. All other scripts use `uv run --no-sync`. Never `uv sync --extra rag` (or any single extra) — it uninstalls everything else.
 
 ## Current phase
 

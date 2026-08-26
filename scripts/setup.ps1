@@ -1,6 +1,9 @@
 $ErrorActionPreference = "Stop"
-$Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$Helper = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "_run_backend.ps1"
-& $Helper uv sync --extra rag --extra setup --extra agent
+$ScriptsDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Root = Split-Path -Parent $ScriptsDir
+$Sync = Join-Path $ScriptsDir "sync-backend.ps1"
+$Helper = Join-Path $ScriptsDir "_run_backend.ps1"
+
+& $Sync
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $Helper uv run python (Join-Path $Root "scripts/setup.py") @args
+& $Helper uv run --no-sync python (Join-Path $Root "scripts/setup.py") @args

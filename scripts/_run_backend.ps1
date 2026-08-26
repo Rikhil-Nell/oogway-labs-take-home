@@ -1,4 +1,8 @@
 # Shared helper — run a command in backend/ without leaving the caller's cwd.
+#
+# Convention:
+#   - sync-backend.ps1  →  only entrypoint that runs `uv sync`
+#   - everything else   →  `uv run --no-sync ...` via this helper
 param(
     [Parameter(Mandatory = $true, ValueFromRemainingArguments = $true)]
     [string[]]$Command

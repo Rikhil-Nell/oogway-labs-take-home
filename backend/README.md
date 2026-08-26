@@ -10,7 +10,7 @@ From the repository root:
 cp .env.example .env
 docker compose up -d db
 cd backend
-uv sync --all-extras
+uv sync
 uv run alembic upgrade head
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
@@ -28,7 +28,7 @@ API docs: http://localhost:8000/docs
 - `GET /api/v1/config` — active provider/model and RAG readiness
 
 `LLM_PROVIDER=llamacpp` uses the OpenAI-compatible local Qwen server.
-`LLM_PROVIDER=anthropic` uses Claude Agent SDK and requires `ANTHROPIC_API_KEY`.
+`LLM_PROVIDER=anthropic` uses the Anthropic Messages API and requires `ANTHROPIC_API_KEY`.
 
 ## Docker (API + DB)
 

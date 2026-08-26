@@ -6,7 +6,12 @@ from fastapi import HTTPException, Response, status
 from sqlalchemy import select, update
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core.config import ModeEnum, settings
+from app.agents.provider import (
+    model_for_provider,
+    provider_is_available,
+    resolve_provider,
+)
+from app.core.config import LLMProvider, ModeEnum, settings
 from app.core.security import (
     INVALID_CREDENTIALS_MSG,
     create_access_token,
@@ -17,7 +22,7 @@ from app.core.security import (
 )
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
-from app.schemas.auth import LoginRequest, RegisterRequest
+from app.schemas.auth import LoginRequest, LlmProviderUpdate, RegisterRequest, UserProfile
 
 
 def _cookie_kwargs(max_age: int) -> dict:
@@ -32,6 +37,41 @@ def _cookie_kwargs(max_age: int) -> dict:
     if settings.COOKIE_DOMAIN:
         kwargs["domain"] = settings.COOKIE_DOMAIN
     return kwargs
+
+
+def to_user_profile(user: User) -> UserProfile:
+    provider = resolve_provider(user)
+    return UserProfile(
+        id=user.id,
+        username=user.username,
+        email=user.email,
+        display_name=user.display_name,
+        is_active=user.is_active,
+        created_at=user.created_at,
+        preferred_llm_provider=user.preferred_llm_provider,
+        llm_provider=provider,
+        llm_model=model_for_provider(provider),
+    )
+
+
+async def update_llm_provider(
+    user: User,
+    payload: LlmProviderUpdate,
+    db: AsyncSession,
+) -> User:
+    if payload.provider == LLMProvider.anthropic and not provider_is_available(
+        LLMProvider.anthropic
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Anthropic is not configured — add ANTHROPIC_API_KEY to the server environment.",
+        )
+
+    user.preferred_llm_provider = payload.provider
+    db.add(user)
+    await db.flush()
+    await db.refresh(user)
+    return user
 
 
 def _set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:

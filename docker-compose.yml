@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-postgres}
       POSTGRES_DB: ${DATABASE_NAME:-lenny_assistant}
     ports:
-      - "${DATABASE_PORT:-5432}:5432"
+      - "${DATABASE_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -20,6 +20,29 @@ services:
       timeout: 5s
       retries: 5
 
+  llm:
+    build:
+      context: .
+      dockerfile: llm/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${LLM_PORT:-8080}:8080"
+    volumes:
+      - ./models:/models:ro
+    environment:
+      CHAT_MODEL_FILENAME: ${CHAT_MODEL_FILENAME:-Qwen3.5-9B-Q4_K_M.gguf}
+      LLM_N_GPU_LAYERS: ${LLM_N_GPU_LAYERS:-99}
+      LLM_CONTEXT_SIZE: ${LLM_CONTEXT_SIZE:-8192}
+      LLM_PARALLEL: ${LLM_PARALLEL:-2}
+      LLM_MODEL_ALIAS: ${LLM_MODEL:-qwen3.5-9b}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
   api:
     build:
       context: .
@@ -28,15 +51,34 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      llm:
+        condition: service_started
     env_file:
       - .env
     environment:
       DATABASE_HOST: db
+      LLM_BASE_URL: http://llm:8080/v1
+      TRANSCRIPT_REPO_DIR: /app/data/lennys-podcast-transcripts
+      SEED_BUNDLE_DIR: /app/data/seed
+      AUTO_INGEST: "true"
+      AUTO_RESTORE_SEED: "true"
+    volumes:
+      - ./data:/app/data
     ports:
       - "8000:8000"
     command: >
       sh -c "alembic upgrade head &&
       uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*'"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
 
 volumes:
   pgdata:

@@ -1,8 +1,12 @@
+import asyncio
+import contextlib
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.middleware.cors import CORSMiddleware
@@ -10,7 +14,10 @@ from starlette.middleware.cors import CORSMiddleware
 from app.api.v1.api import router
 from app.core.config import settings
 from app.core.logging import configure_logging
+from app.core.middleware import RequestMetricsMiddleware
+from app.core.rate_limit import limiter
 from app.db.database import engine, get_db
+from app.rag.seed import launch_seed_background
 
 configure_logging()
 logger = logging.getLogger(__name__)
@@ -22,9 +29,15 @@ async def lifespan(app: FastAPI):
         async with engine.begin() as conn:
             await conn.execute(text("SELECT 1"))
         logger.info("Database connection pool ready")
+        app.state.ingest_task = launch_seed_background()
     except Exception as exc:
         logger.warning("Database unavailable at startup: %s", exc)
     yield
+    ingest_task = getattr(app.state, "ingest_task", None)
+    if ingest_task is not None:
+        ingest_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await ingest_task
     await engine.dispose()
 
 
@@ -33,6 +46,9 @@ app = FastAPI(
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     lifespan=lifespan,
 )
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
 @app.exception_handler(Exception)
@@ -51,6 +67,7 @@ ALLOWED_ORIGINS = [
     "http://127.0.0.1:3000",
 ]
 
+app.add_middleware(RequestMetricsMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,

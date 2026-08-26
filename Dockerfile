@@ -14,8 +14,9 @@ WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
 
 # Install project dependencies (not the project itself)
+# CPU torch for Docker/API image (ingest on host should install CUDA torch separately)
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-install-project --no-editable --compile-bytecode
+    uv sync --locked --no-install-project --no-editable --compile-bytecode --extra rag --extra agent --index pytorch-cpu=https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
 
 # Copy application source code
 COPY backend/app /app/app/
@@ -24,10 +25,14 @@ COPY backend/alembic.ini /app/
 
 # Sync the project itself into the environment
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-editable --compile-bytecode
+    uv sync --locked --no-editable --compile-bytecode --extra rag --extra agent --index pytorch-cpu=https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
 
 # ── Stage 2: Runtime ─────────────────────────────────────────
 FROM python:3.12-slim-bookworm
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 

@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 from contextlib import asynccontextmanager
 
@@ -15,6 +17,7 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestMetricsMiddleware
 from app.core.rate_limit import limiter
 from app.db.database import engine, get_db
+from app.rag.seed import launch_seed_background
 
 configure_logging()
 logger = logging.getLogger(__name__)
@@ -26,9 +29,15 @@ async def lifespan(app: FastAPI):
         async with engine.begin() as conn:
             await conn.execute(text("SELECT 1"))
         logger.info("Database connection pool ready")
+        app.state.ingest_task = launch_seed_background()
     except Exception as exc:
         logger.warning("Database unavailable at startup: %s", exc)
     yield
+    ingest_task = getattr(app.state, "ingest_task", None)
+    if ingest_task is not None:
+        ingest_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await ingest_task
     await engine.dispose()
 
 

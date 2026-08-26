@@ -1,10 +1,13 @@
-import { LogOut, MessageSquare, Plus, Trash2 } from "lucide-react";
+import { LogOut, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Trash2 } from "lucide-react";
 import type { Session, User } from "@/lib/api";
+import LennyMark from "./LennyMark";
 
 type Props = {
   user: User;
   sessions: Session[];
   activeId: string | null;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
   onCreate: () => void;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
@@ -13,17 +16,28 @@ type Props = {
 
 export default function Sidebar(props: Props) {
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar ${props.collapsed ? "collapsed" : ""}`}>
       <div className="sidebar-brand">
-        <div className="logo-orb">L</div>
-        <div>
+        <span className="logo-orb">
+          <LennyMark size={30} />
+        </span>
+        <div className="brand-text">
           <strong>Lenny</strong>
           <span>Growth assistant</span>
         </div>
+        <button
+          className="collapse-btn"
+          aria-label={props.collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={props.collapsed ? "Expand" : "Collapse"}
+          onClick={props.onToggleCollapse}
+        >
+          {props.collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+        </button>
       </div>
 
-      <button className="new-chat" onClick={props.onCreate}>
-        <Plus size={17} /> New research
+      <button className="new-chat" onClick={props.onCreate} title="New research">
+        <Plus size={17} />
+        <span>New research</span>
       </button>
 
       <div className="session-label">Recent conversations</div>
@@ -33,7 +47,7 @@ export default function Sidebar(props: Props) {
             className={`session-row ${props.activeId === session.id ? "active" : ""}`}
             key={session.id}
           >
-            <button onClick={() => props.onSelect(session.id)}>
+            <button onClick={() => props.onSelect(session.id)} title={session.title || "Untitled research"}>
               <MessageSquare size={15} />
               <span>{session.title || "Untitled research"}</span>
             </button>
@@ -53,11 +67,11 @@ export default function Sidebar(props: Props) {
 
       <div className="sidebar-user">
         <div className="avatar">{(props.user.display_name || props.user.username)[0].toUpperCase()}</div>
-        <div>
+        <div className="brand-text">
           <strong>{props.user.display_name || props.user.username}</strong>
           <span>@{props.user.username}</span>
         </div>
-        <button aria-label="Sign out" onClick={props.onLogout}><LogOut size={16} /></button>
+        <button aria-label="Sign out" title="Sign out" onClick={props.onLogout}><LogOut size={16} /></button>
       </div>
     </aside>
   );

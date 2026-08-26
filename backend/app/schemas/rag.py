@@ -29,7 +29,7 @@ class EpisodeSummary(BaseModel):
 class ChunkSearchRequest(BaseModel):
     query: str = Field(min_length=1)
     episode_ids: list[UUID] | None = None
-    limit: int = Field(default=5, ge=1, le=20)
+    limit: int = Field(default=12, ge=1, le=20)
     min_score: float | None = Field(default=None, ge=0.0, le=1.0)
 
 

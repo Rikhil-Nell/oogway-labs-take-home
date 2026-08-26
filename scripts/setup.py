@@ -45,7 +45,7 @@ class SetupTask:
 
 
 def _uv_run(script: str, extra_args: list[str] | None = None) -> subprocess.CompletedProcess:
-    cmd = ["uv", "run", "python", str(SCRIPTS / script), *(extra_args or [])]
+    cmd = ["uv", "run", "--no-sync", "python", str(SCRIPTS / script), *(extra_args or [])]
     return subprocess.run(cmd, cwd=BACKEND, env=os.environ.copy(), capture_output=True, text=True)
 
 
@@ -54,14 +54,6 @@ def _ensure_env_file() -> None:
     example = REPO_ROOT / ".env.example"
     if not env_path.exists() and example.exists():
         env_path.write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
-
-
-def _sync_backend() -> None:
-    subprocess.run(
-        ["uv", "sync", "--extra", "rag", "--extra", "setup", "--extra", "agent"],
-        cwd=BACKEND,
-        check=True,
-    )
 
 
 def _task_chat(force: bool) -> tuple[str, TaskStatus, str]:
@@ -159,11 +151,10 @@ def main() -> None:
     try:
         from rich.live import Live
     except ImportError:
-        print("Install setup extras: cd backend && uv sync --extra setup --extra rag", file=sys.stderr)
+        print("Install deps: .\\scripts\\sync-backend.ps1  (or ./scripts/sync-backend.sh)", file=sys.stderr)
         raise SystemExit(1) from None
 
     _ensure_env_file()
-    _sync_backend()
 
     tasks = [
         SetupTask("chat", "Chat model (Qwen 3.5 9B Q4_K_M)", "~5.7 GB", "10-30 min"),

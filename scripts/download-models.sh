@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-( cd "$ROOT/backend" && uv sync --extra rag && uv run python "$ROOT/scripts/download_models.py" "$@" )
+( cd "$ROOT/backend" && uv run --no-sync python "$ROOT/scripts/download_models.py" "$@" )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from uuid import UUID
 
@@ -92,7 +93,7 @@ async def search_transcript_chunks(
     *,
     query: str,
     episode_ids: list[UUID] | None = None,
-    limit: int = 5,
+    limit: int | None = None,
     min_score: float | None = None,
 ) -> list[ChunkHit]:
     """Scoped vector search over transcript chunks."""
@@ -100,14 +101,15 @@ async def search_transcript_chunks(
         return []
 
     threshold = min_score if min_score is not None else settings.RAG_MIN_SCORE
-    query_vector = embed_query(query).tolist()
+    top_k = limit if limit is not None else settings.RAG_RETRIEVAL_LIMIT
+    query_vector = (await asyncio.to_thread(embed_query, query)).tolist()
     distance = TranscriptChunk.embedding.cosine_distance(query_vector).label("distance")
 
     stmt = (
         select(TranscriptChunk, Episode, distance)
         .join(Episode, Episode.id == TranscriptChunk.episode_id)
         .order_by(distance)
-        .limit(min(limit, 20))
+        .limit(min(top_k, 20))
     )
 
     if episode_ids:

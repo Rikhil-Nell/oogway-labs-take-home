@@ -95,6 +95,7 @@ async def ingest_corpus(
     last_progress_log = time.monotonic()
 
     for parsed in pending:
+        await asyncio.sleep(0)
         episode = Episode(
             slug=parsed.slug,
             guest=parsed.guest,

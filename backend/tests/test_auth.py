@@ -65,3 +65,33 @@ def test_authenticated_session_flow(require_db, registered_user, client):
     messages = client.get(f"/api/v1/sessions/{session_id}/messages")
     assert messages.status_code == 200
     assert messages.json() == []
+
+
+def test_llm_provider_preference(require_db, registered_user, client, monkeypatch):
+    client.cookies.update(registered_user["cookies"])
+
+    me = client.get("/api/v1/auth/me")
+    assert me.status_code == 200
+    assert me.json()["llm_provider"] == "llamacpp"
+
+    monkeypatch.setattr(
+        "app.controllers.auth_controller.provider_is_available",
+        lambda provider: provider.value == "llamacpp",
+    )
+    blocked = client.patch(
+        "/api/v1/auth/me/llm-provider",
+        json={"provider": "anthropic"},
+    )
+    assert blocked.status_code == 400
+
+    monkeypatch.setattr(
+        "app.controllers.auth_controller.provider_is_available",
+        lambda _provider: True,
+    )
+    updated = client.patch(
+        "/api/v1/auth/me/llm-provider",
+        json={"provider": "anthropic"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["llm_provider"] == "anthropic"
+    assert updated.json()["preferred_llm_provider"] == "anthropic"

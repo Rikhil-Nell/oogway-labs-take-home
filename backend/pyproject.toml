@@ -35,8 +35,21 @@ rag = [
     "sentence-transformers>=3.4.0",
     "torch>=2.2.0",
 ]
-agent = [
-    "claude-agent-sdk>=0.2.144",
+
+# Default local dev stack — installed by `uv sync` (see [tool.uv] default-groups).
+# Scripts run with `uv run --no-sync` so they never mutate the venv mid-task.
+[dependency-groups]
+local = [
+    "huggingface-hub>=0.27.0",
+    "numpy>=1.26.0",
+    "peft>=0.13.0",
+    "pgvector>=0.3.6",
+    "pyyaml>=6.0.0",
+    "rich>=13.9.0",
+    "sentence-transformers>=3.4.0",
+    "torch>=2.2.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
 ]
 
 [[tool.uv.index]]
@@ -44,8 +57,11 @@ name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
-[tool.uv.sources]
-torch = { index = "pytorch-cpu" }
+# CPU torch is used in Docker builds only (see root Dockerfile).
+# Local GPU ingest: `uv pip install torch --index-url https://download.pytorch.org/whl/cu124`
+
+[tool.uv]
+default-groups = ["local"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

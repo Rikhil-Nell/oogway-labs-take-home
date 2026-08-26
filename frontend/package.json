@@ -16,9 +16,12 @@
     "clsx": "latest",
     "dompurify": "latest",
     "lucide-react": "latest",
+    "motion": "^12.43.0",
+    "ogl": "^1.0.11",
     "react": "latest",
     "react-dom": "latest",
     "react-markdown": "latest",
+    "remark-gfm": "^4.0.1",
     "tailwind-merge": "latest",
     "tailwindcss-animate": "latest"
   },

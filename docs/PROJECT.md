@@ -2,7 +2,7 @@
 
 > **Agents:** Read this file at the start of each backend task. Update sections when you complete work, change scope, or add models/endpoints.
 
-**Last updated:** 2026-08-26
+**Last updated:** 2026-08-27
 
 ---
 
@@ -20,7 +20,7 @@
 | 5c | Pre-built seed tarball + `scripts/setup.py` + background ingest | ✅ Done |
 | 6 | Dual-provider chat, Ship 30, artifacts | ✅ Done |
 | 7 | React frontend + React Bits | ✅ Done |
-| 8 | llama.cpp local + Claude Agent SDK toggle | ✅ Done |
+| 8 | llama.cpp local + Anthropic toggle | ✅ Done |
 | 9 | Tests, agent transcripts, demo video | 🟨 Tests/transcript done; video pending |
 
 ---
@@ -31,10 +31,10 @@
 - **Auth:** Username/password (not Google OAuth); bcrypt + JWT cookies
 - **Rate limiting:** In-memory (`slowapi`); no Redis node
 - **DB:** Local Postgres via Docker (`pgvector/pg16`)
-- **Agent layer:** Claude Agent SDK
+- **Agent layer:** Custom orchestrator + dual LLM adapters (llama.cpp, Anthropic Messages API)
 - **Frontend:** React + Vite + Tailwind; React Bits via shadcn registry
 - **Citations:** UI chips, expand on click
-- **LLM:** llama.cpp/Qwen local default; Claude Agent SDK optional
+- **LLM:** llama.cpp/Qwen local default; Anthropic optional via UI toggle
 
 ---
 
@@ -42,7 +42,7 @@
 
 | Table | Purpose | Migration |
 |-------|---------|-----------|
-| `users` | username, password_hash, profile | `b2c3d4e5f6a7` |
+| `users` | username, password_hash, profile, memory_notes, provider pref | `b2c3d4e5f6a7` + `a1b2c3d4e5f7` |
 | `refresh_tokens` | Hashed refresh tokens, rotation | `b2c3d4e5f6a7` |
 | `sessions` | Chat sessions (`user_id` FK) | `a1b2c3d4e5f6` + `b2c3d4e5f6a7` |
 | `messages` | Chat messages + citations/metadata | `a1b2c3d4e5f6` + `d4e5f6a7b8c9` |
@@ -78,12 +78,16 @@
 
 ## Environment variables
 
-See `.env.example`. Key vars:
+See **[`docs/configuration.md`](configuration.md)** for local vs Docker, paths, and profiles.
 
-- `DATABASE_*` — Postgres connection
-- `SECRET_KEY` — JWT signing (required in production)
-- `ALLOW_REGISTRATION` — `true`/`false` (default `true` for local eval)
-- `ACCESS_TOKEN_EXPIRE_MINUTES` / `REFRESH_TOKEN_EXPIRE_DAYS`
+Quick reference: copy `.env.example` → `.env` at repo root. Key groups:
+
+- `DATABASE_*` — Postgres (`localhost:5433` local, `db:5432` in compose)
+- `SECRET_KEY`, auth cookies — JWT
+- `LLM_*` / `ANTHROPIC_*` — chat provider
+- `EMBEDDING_*`, `MODELS_DIR` — query-time RAG (CPU in Docker, optional CUDA locally)
+- `AUTO_*`, `SEED_*` — background RAG load on API start
+- `LLM_PORT`, `FRONTEND_PORT`, `LLM_N_GPU_LAYERS` — compose only
 
 ---
 
@@ -91,16 +95,22 @@ See `.env.example`. Key vars:
 
 1. **Models** → **Alembic revision** → **Schemas** → **Controller** → **Router**
 2. All models imported in `app/models/__init__.py`
-3. `env_file="../.env"` in config (run uvicorn from `backend/`)
+3. Repo-root `.env` loaded by `app/core/config.py` (see `docs/configuration.md`)
 4. Traction-style `database.py` and `alembic/env.py` — don't replace
 
 ---
 
 ## Changelog
 
+### 2026-08-27
+- Doc alignment: custom orchestrator (not Claude Agent SDK) across PRD/architecture/AGENTS
+- Cross-session user memory (`memory_notes`, `app/agents/memory.py`)
+- Agentic RAG planner (`app/agents/rag_agent.py`) — retrieval only when needed
+- Artifact UX: side panel, HTML default, progress streaming
+
 ### 2026-08-26 (later)
 - Streaming grounded chat with bounded memory and persisted citation metadata
-- Local llama.cpp + optional Claude Agent SDK provider adapter
+- Local llama.cpp + Anthropic Messages API provider adapter
 - Ship 30 and Markdown artifact modes; artifact API and viewer
 - React/Vite frontend with auth, session sidebar, SSE chat, citation chips, and artifact panel
 - React Bits SpotlightCard installed through shadcn registry MCP

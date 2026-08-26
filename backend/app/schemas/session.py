@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ChatMode(StrEnum):
@@ -25,6 +25,13 @@ class CitationRef(BaseModel):
     youtube_url: str | None = None
     excerpt: str
     score: float
+
+    @field_validator("chunk_id", "episode_id", mode="before")
+    @classmethod
+    def _coerce_uuid(cls, value: object) -> object:
+        if isinstance(value, UUID):
+            return value
+        return UUID(str(value))
 
 
 class SessionCreate(BaseModel):
@@ -56,12 +63,15 @@ class MessageRead(BaseModel):
 
     @classmethod
     def from_message(cls, message: Any) -> "MessageRead":
+        citations = None
+        if message.citations:
+            citations = [CitationRef.model_validate(item) for item in message.citations]
         return cls(
             id=message.id,
             session_id=message.session_id,
             role=message.role,
             content=message.content,
-            citations=message.citations,
+            citations=citations,
             metadata=message.extra_data,
             created_at=message.created_at,
             updated_at=message.updated_at,
